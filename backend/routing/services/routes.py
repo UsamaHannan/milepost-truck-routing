@@ -38,7 +38,8 @@ def fetch_three_routes(origin, destination, load_lb):
         if first_error is not None and "server configuration limits" in first_error.message:
             raise RoutingError(
                 "This trip is longer than the routing service supports "
-                "(about 3,700 mi / 6,000 km). Choose a shorter origin and destination.",
+                "(about 3,700 mi / 6,000 km). Check the spelling of both places and use "
+                "'City, STATE' such as 'Detroit, MI', or choose a shorter origin and destination.",
                 status=422,
             )
         raise first_error or RoutingError(
