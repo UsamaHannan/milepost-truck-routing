@@ -3,7 +3,7 @@ from django.conf import settings
 
 from routing.services.errors import RoutingError
 
-ORS_GEOCODE_URL = "https://api.openrouteservice.org/geocode/search"
+ORS_GEOCODE_URL = "https://api.heigit.org/pelias/v1/search"
 NOMINATIM_URL = "https://nominatim.openstreetmap.org/search"
 OPEN_METEO_GEO_URL = "https://geocoding-api.open-meteo.com/v1/search"
 USER_AGENT = "MilepostTruckRouting/1.0"

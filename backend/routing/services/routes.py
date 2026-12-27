@@ -18,7 +18,7 @@ from routing.services.sample import (
     paths_overlap,
 )
 
-DIRECTIONS_URL = "https://api.openrouteservice.org/v2/directions/driving-hgv/geojson"
+DIRECTIONS_URL = "https://api.heigit.org/openrouteservice/v2/directions/driving-hgv/geojson"
 VALHALLA_URL = "https://valhalla1.openstreetmap.de/route"
 OSRM_URL = "https://router.project-osrm.org/route/v1/driving"
 USER_AGENT = "MilepostTruckRouting/1.0"
