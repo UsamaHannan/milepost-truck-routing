@@ -2,6 +2,7 @@ from unittest.mock import MagicMock, patch
 
 from django.test import SimpleTestCase, override_settings
 
+from routing.services.errors import RoutingError
 from routing.services.routes import (
     _decode_polyline6,
     _directions,
@@ -112,6 +113,75 @@ class RouteRequestTests(SimpleTestCase):
         )
         self.assertEqual(len(routes), 3)
         mock_valhalla.assert_called_once()
+
+    @override_settings(ORS_API_KEY="test-key")
+    @patch("routing.services.routes._osrm_directions")
+    @patch("routing.services.routes._valhalla_directions")
+    @patch("routing.services.routes._directions")
+    def test_ors_failure_falls_back_to_keyless_router(
+        self, mock_ors, mock_valhalla, mock_osrm
+    ):
+        mock_ors.side_effect = RoutingError(
+            "Request parameters exceed the server configuration limits. "
+            "The approximated route distance must not be greater than 6000000.0 meters.",
+            status=502,
+        )
+
+        def make_trip(lat_offset):
+            coords = [
+                [-87.6 + i * 0.2, 41.8 + lat_offset * (1 - abs(i - 5) / 5)]
+                for i in range(11)
+            ]
+            return {
+                "summary": {"length": 120.0, "time": 7200.0},
+                "legs": [
+                    {
+                        "shape": _encode_polyline6(coords),
+                        "maneuvers": [
+                            {
+                                "time": 7200,
+                                "length": 120,
+                                "begin_shape_index": 0,
+                                "end_shape_index": 10,
+                            }
+                        ],
+                    }
+                ],
+            }
+
+        mock_valhalla.return_value = [make_trip(0.0), make_trip(0.6), make_trip(-0.6)]
+        routes = fetch_three_routes(
+            {"lat": 41.8, "lon": -87.6},
+            {"lat": 41.8, "lon": -85.6},
+            35000,
+        )
+        self.assertEqual(len(routes), 3)
+        mock_valhalla.assert_called_once()
+        mock_osrm.assert_not_called()
+
+    @override_settings(ORS_API_KEY="test-key")
+    @patch("routing.services.routes._osrm_directions")
+    @patch("routing.services.routes._valhalla_directions")
+    @patch("routing.services.routes._directions")
+    def test_over_limit_trip_reports_clear_message(
+        self, mock_ors, mock_valhalla, mock_osrm
+    ):
+        mock_ors.side_effect = RoutingError(
+            "Request parameters exceed the server configuration limits. "
+            "The approximated route distance must not be greater than 6000000.0 meters.",
+            status=502,
+        )
+        mock_valhalla.side_effect = RoutingError("Truck routing failed (400).", status=502)
+        mock_osrm.side_effect = RoutingError("Routing failed (400).", status=502)
+
+        with self.assertRaises(RoutingError) as caught:
+            fetch_three_routes(
+                {"lat": 61.2, "lon": -149.9},
+                {"lat": 25.8, "lon": -80.2},
+                35000,
+            )
+        self.assertIn("longer than the routing service supports", caught.exception.message)
+        self.assertEqual(caught.exception.status, 422)
 
     def test_normalize_osrm_preserves_exact_step_waypoints(self):
         osrm_route = {

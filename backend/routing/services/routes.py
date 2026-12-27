@@ -30,28 +30,20 @@ def fetch_three_routes(origin, destination, load_lb):
         [origin["lon"], origin["lat"]],
         [destination["lon"], destination["lat"]],
     ]
-    if settings.ORS_API_KEY:
-        provider = "ors"
-        routes = _collect_initial(
-            _directions(coords, alternatives=True, load_lb=load_lb), _normalize_ors
-        )
-    else:
-        try:
-            provider = "valhalla"
-            routes = _collect_initial(
-                _valhalla_directions(coords, alternatives=True, load_lb=load_lb),
-                _normalize_valhalla,
-            )
-        except RoutingError:
-            provider = "osrm"
-            routes = _collect_initial(
-                _osrm_directions(coords, alternatives=True), _normalize_osrm
-            )
+    routes, provider, first_error = _initial_routes(coords, load_lb)
 
     if len(routes) == 3:
         return routes
     if not routes:
-        raise RoutingError("No truck route was found between these places.", status=422)
+        if first_error is not None and "server configuration limits" in first_error.message:
+            raise RoutingError(
+                "This trip is longer than the routing service supports "
+                "(about 3,700 mi / 6,000 km). Choose a shorter origin and destination.",
+                status=422,
+            )
+        raise first_error or RoutingError(
+            "No truck route was found between these places.", status=422
+        )
 
     base = routes[0]["coordinates"]
     for offset in (15, 40, 80):
@@ -77,6 +69,29 @@ def fetch_three_routes(origin, destination, load_lb):
         "could be found. Choose another origin or destination so three options can be compared.",
         status=422,
     )
+
+
+def _initial_routes(coords, load_lb):
+    """Try each router in turn until one returns at least one route."""
+    providers = []
+    if settings.ORS_API_KEY:
+        providers.append(("ors", lambda: _directions(coords, True, load_lb), _normalize_ors))
+    providers.append(
+        ("valhalla", lambda: _valhalla_directions(coords, True, load_lb), _normalize_valhalla)
+    )
+    providers.append(("osrm", lambda: _osrm_directions(coords, True), _normalize_osrm))
+
+    first_error = None
+    for name, fetch, normalizer in providers:
+        try:
+            routes = _collect_initial(fetch(), normalizer)
+        except RoutingError as exc:
+            if first_error is None:
+                first_error = exc
+            continue
+        if routes:
+            return routes, name, first_error
+    return [], None, first_error
 
 
 def _fetch_via(provider, via_coords, load_lb):
