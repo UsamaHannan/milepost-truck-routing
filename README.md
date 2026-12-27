@@ -105,17 +105,3 @@ Frontend (Vercel or Netlify, root `frontend`):
 - Env: `VITE_API_BASE` = the hosted API origin, with no trailing slash
 
 Health check: `GET /api/health`.
-
-## Loom walkthrough (5–10 minutes)
-
-Record against the hosted URL, then replace the line below.
-
-Walkthrough: _add the Loom URL here_
-
-Cover these beats and stay under 10 minutes:
-
-1. Enter a real trip, a departure, and a load under 30,000 lb. Show three routes and which one was recommended.
-2. Raise the load above 30,000 lb, then above 40,000 lb, and show a checkpoint move to No Travel or Severe when the wind band allows it.
-3. Open one checkpoint and show its ETA is later than departure by the drive time to that mile.
-4. Drag the 0–48 hour slider and show the corridor change without a new route request.
-5. Say the sort order in one sentence: No Travel miles, severe miles, high miles, average risk, then travel time.
