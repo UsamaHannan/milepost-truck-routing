@@ -255,8 +255,12 @@ const CorridorCanvas = L.Layer.extend({
   },
   onAdd(map) {
     this._map = map;
+    // Own pane below the overlay pane (400) so the heatmap never covers the
+    // route lines when the layer is re-added on a later search.
+    const pane = map.getPane("corridor") || map.createPane("corridor");
+    pane.style.zIndex = 350;
     this._canvas = L.DomUtil.create("canvas", "corridor-canvas");
-    map.getPanes().overlayPane.appendChild(this._canvas);
+    pane.appendChild(this._canvas);
     this._draw = () => this._scheduleRender();
     map.on("move zoom viewreset resize", this._draw, this);
     this._render();
